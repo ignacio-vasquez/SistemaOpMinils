@@ -1,22 +1,24 @@
-# MiniLS — INF-325 Sistemas Operativos
+# MiniLS
 
-Implementación en C de `minils`, herramienta de consola para inspeccionar directorios, permisos, i-nodos, enlaces y metadatos en Linux mediante llamadas POSIX.
+Explorador de archivos de consola para Linux, escrito en C.
 
 ## Compilación
 
-```bash
-gcc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra minils.c -o minils
+```sh
+gcc -std=c11 -D_POSIX_C_SOURCE=200809L minils.c -o minils
 ```
 
 ## Uso
 
-```bash
-./minils [--recursivo] [--tipo f|d|l] [--min-tamano N] [--orden nombre|tamano] RUTA
+```sh
 ./minils --ayuda
+./minils ./datos
+./minils --recursivo ./datos
+./minils --recursivo --tipo f --min-tamano 1024 ./datos
+./minils --orden tamano ./datos
+./minils --tipo l ./datos
 ```
 
-## Escenario de pruebas
+El programa lista entradas inmediatas o, con `--recursivo`, sus descendientes. Los enlaces simbólicos se identifican con `lstat` y no se siguen. Los filtros afectan a lo mostrado, no al recorrido. Si un directorio no se puede leer, se informa el error y se continúa con los demás; el código de salida es distinto de cero.
 
-```bash
-sh preparar_pruebas.sh
-```
+Para preparar el escenario proporcionado, ejecutar `sh preparar_pruebas.sh` desde la carpeta donde se desea crear. El script indica la ruta creada y cómo restaurar el acceso al directorio restringido.
