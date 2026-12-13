@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -74,7 +75,10 @@ static void mostrar_ayuda(const char *prog) {
 }
 
 static int parsear_entero_no_negativo(const char *texto, unsigned long long *salida) {
-    if (texto == NULL || texto[0] == '\0' || texto[0] == '-') {
+    while (isspace((unsigned char)*texto)) {
+        texto++;
+    }
+    if (*texto == '\0' || *texto == '-') {
         return -1;
     }
     errno = 0;
@@ -392,6 +396,22 @@ static void liberar_lista(ListaEntradas *lista) {
     lista->capacidad = 0;
 }
 
+static char *quitar_barras_finales(const char *ruta) {
+    size_t longitud = strlen(ruta);
+    size_t fin = longitud;
+    while (fin > 1 && ruta[fin - 1] == '/') {
+        fin--;
+    }
+    if (fin == longitud) {
+        return NULL;
+    }
+
+    char *copia = reservar_memoria(fin + 1);
+    memcpy(copia, ruta, fin);
+    copia[fin] = '\0';
+    return copia;
+}
+
 int main(int argc, char *argv[]) {
     Opciones opts;
     int res = parsear_argumentos(argc, argv, &opts);
@@ -402,9 +422,19 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    // Una barra final puede hacer que lstat siga el enlace de la ruta inicial.
+    char *ruta_sin_barras = quitar_barras_finales(opts.ruta);
+    const char *ruta_inspeccion = ruta_sin_barras ? ruta_sin_barras : opts.ruta;
     struct stat st_inicial;
-    if (lstat(opts.ruta, &st_inicial) < 0) {
+    if (lstat(ruta_inspeccion, &st_inicial) < 0) {
         reportar_error(opts.ruta);
+        free(ruta_sin_barras);
+        return 1;
+    }
+    if (ruta_sin_barras && !S_ISDIR(st_inicial.st_mode) && !S_ISLNK(st_inicial.st_mode)) {
+        errno = ENOTDIR;
+        reportar_error(opts.ruta);
+        free(ruta_sin_barras);
         return 1;
     }
 
@@ -412,8 +442,9 @@ int main(int argc, char *argv[]) {
     if (S_ISDIR(st_inicial.st_mode)) {
         recorrer_directorio(opts.ruta, &opts, &lista);
     } else {
-        visitar_entrada(opts.ruta, &opts, &lista);
+        visitar_entrada(ruta_inspeccion, &opts, &lista);
     }
+    free(ruta_sin_barras);
 
     if (lista.cantidad > 1) {
         qsort(lista.datos,
